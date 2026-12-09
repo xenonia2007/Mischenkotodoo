@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Todo</title>
+</head>
+<body>
+    <h1>Todo</h1>
+
+    <div id="auth">
+        <input id="login" placeholder="Логин">
+        <input id="password" type="password" placeholder="Пароль">
+        <button onclick="registerUser()">Регистрация</button>
+        <button onclick="loginUser()">Войти</button>
+    </div>
+
+    <div id="app" style="display:none">
+        <button onclick="logout()">Выйти</button>
+        <p>
+            <input id="title" placeholder="Заголовок">
+            <input id="desc" placeholder="Описание">
+            <button onclick="addTodo()">Добавить</button>
+        </p>
+        <ul id="list"></ul>
+    </div>
+
+    <p id="error" style="color:red"></p>
+
+    <script>
+        var token = "";
+
+        async function api(method, url, body) {
+            var headers = { "Content-Type": "application/json" };
+            if (token) headers["Authorization"] = "Bearer " + token;
+            var options = { method: method, headers: headers };
+            if (body) options.body = JSON.stringify(body);
+
+            var response = await fetch(url, options);
+            var data = await response.json();
+            if (!response.ok) {
+                document.getElementById("error").innerText = data.error;
+                return null;
+            }
+            document.getElementById("error").innerText = "";
+            return data;
+        }
+
+        async function registerUser() {
+            var data = await api("POST", "/register", {
+                login: document.getElementById("login").value,
+                password: document.getElementById("password").value
+            });
+            if (data) document.getElementById("error").innerText = "Регистрация успешна, войдите";
+        }
+
+        async function loginUser() {
+            var data = await api("POST", "/login", {
+                login: document.getElementById("login").value,
+                password: document.getElementById("password").value
+            });
+            if (data) {
+                token = data.token;
+                document.getElementById("auth").style.display = "none";
+                document.getElementById("app").style.display = "block";
+                loadTodos();
+            }
+        }
+
+        function logout() {
+            token = "";
+            document.getElementById("auth").style.display = "block";
+            document.getElementById("app").style.display = "none";
+        }
+
+        async function loadTodos() {
+            var todos = await api("GET", "/todos");
+            if (!todos) return;
+            var list = document.getElementById("list");
+            list.innerHTML = "";
+            for (var i = 0; i < todos.length; i++) {
+                list.appendChild(createItem(todos[i]));
+            }
+        }
+
+        function createItem(todo) {
+            var li = document.createElement("li");
+
+            var check = document.createElement("input");
+            check.type = "checkbox";
+            check.checked = todo.isDone;
+            check.onchange = function () { toggleTodo(todo, check.checked); };
+
+            var text = document.createElement("span");
+            text.innerText = " " + todo.title + " - " + (todo.description || "") + " ";
+
+            var del = document.createElement("button");
+            del.innerText = "Удалить";
+            del.onclick = function () { deleteTodo(todo.id); };
+
+            li.appendChild(check);
+            li.appendChild(text);
+            li.appendChild(del);
+            return li;
+        }
+
+        async function addTodo() {
+            var data = await api("POST", "/todos", {
+                title: document.getElementById("title").value,
+                description: document.getElementById("desc").value
+            });
+            if (data) {
+                document.getElementById("title").value = "";
+                document.getElementById("desc").value = "";
+                loadTodos();
+            }
+        }
+
+        async function toggleTodo(todo, isDone) {
+            await api("PUT", "/todos/" + todo.id, {
+                title: todo.title,
+                description: todo.description,
+                isDone: isDone
+            });
+            loadTodos();
+        }
+
+        async function deleteTodo(id) {
+            await api("DELETE", "/todos/" + id);
+            loadTodos();
+        }
+    </script>
+</body>
+</html>
+
+
+
